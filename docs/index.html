@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BSMS — Bus Service Management System</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">🚌</div>
+        <div>
+          <h1>BSMS Transit</h1>
+          <p class="brand-sub">Bus Service Management System</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Main navigation">
+        <button class="nav-tab active" data-tab="search">Search &amp; Book</button>
+        <button class="nav-tab" data-tab="bookings">My Bookings &amp; Cancel</button>
+        <button class="nav-tab" data-tab="tracking">Live Track</button>
+        <button class="nav-tab" data-tab="feedback">Feedback &amp; Complaints</button>
+        <button class="nav-tab" data-tab="admin">Admin Portal</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <span id="role-badge" class="role-badge">Passenger View</span>
+        <button id="btn-reset-demo" class="btn btn-ghost btn-sm" title="Restore initial seed data">Reset Demo</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Toast Container -->
+    <div id="toast-container" class="toast-container no-print" aria-live="polite"></div>
+
+    <!-- ================================================================== -->
+    <!-- TAB 1: SEARCH BUS & BOOK TICKET (SRS 3.2.1 & 3.2.2)                -->
+    <!-- ================================================================== -->
+    <section id="tab-search" class="tab-panel active">
+      <div class="hero-card no-print">
+        <div class="hero-header">
+          <div>
+            <h2>Search Buses &amp; View Schedules</h2>
+            <p>Find WBTC, CSTC, and intercity routes, inspect live seat availability, and book e-tickets with QR confirmation.</p>
+          </div>
+        </div>
+
+        <form id="search-form" class="search-grid">
+          <div class="field">
+            <label for="search-source">From (Source)</label>
+            <input id="search-source" list="locations-datalist" placeholder="e.g. Salt Lake Sector V" required />
+          </div>
+
+          <div class="swap-wrap">
+            <button type="button" id="btn-swap-locations" class="btn-icon" title="Swap source and destination" aria-label="Swap locations">⇄</button>
+          </div>
+
+          <div class="field">
+            <label for="search-destination">To (Destination)</label>
+            <input id="search-destination" list="locations-datalist" placeholder="e.g. Esplanade" required />
+          </div>
+
+          <div class="field">
+            <label for="search-date">Travel Date</label>
+            <input id="search-date" type="date" required />
+          </div>
+
+          <div class="field">
+            <label for="search-bus-type">Bus Type</label>
+            <select id="search-bus-type">
+              <option value="all">All Bus Types</option>
+            </select>
+          </div>
+
+          <div class="field field-submit">
+            <button type="submit" class="btn btn-primary btn-block">Search Buses</button>
+          </div>
+        </form>
+
+        <datalist id="locations-datalist"></datalist>
+
+        <div class="preset-chips">
+          <span class="chip-label">Quick Routes:</span>
+          <button type="button" class="chip preset-route" data-src="Salt Lake Sector V" data-dst="Esplanade" data-offset="0">Salt Lake Sec V → Esplanade (Today)</button>
+          <button type="button" class="chip preset-route" data-src="Salt Lake Sector V" data-dst="Howrah Station" data-offset="0">Salt Lake Sec V → Howrah (Today)</button>
+          <button type="button" class="chip preset-route" data-src="Kolkata (Esplanade)" data-dst="Digha" data-offset="1">Kolkata → Digha (Tomorrow)</button>
+          <button type="button" class="chip preset-route" data-src="Kolkata (Esplanade)" data-dst="Siliguri" data-offset="1">Kolkata → Siliguri (Tomorrow)</button>
+          <button type="button" class="chip preset-route" data-src="Howrah Station" data-dst="Bardhaman" data-offset="1">Howrah → Bardhaman (Tomorrow)</button>
+        </div>
+      </div>
+
+      <div id="search-status-bar" class="status-banner hidden no-print"></div>
+      <div id="search-results" class="results-list no-print"></div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- TAB 2: MY BOOKINGS & CANCEL TICKET (SRS 3.2.3)                     -->
+    <!-- ================================================================== -->
+    <section id="tab-bookings" class="tab-panel">
+      <div class="card no-print">
+        <div class="section-head">
+          <div>
+            <h2>My Bookings &amp; Ticket Cancellation</h2>
+            <p>Look up a booking by PNR or mobile number, view your QR e-ticket, or cancel for an instant policy refund.</p>
+          </div>
+        </div>
+
+        <form id="booking-lookup-form" class="inline-form">
+          <input id="lookup-pnr" placeholder="Enter PNR (e.g. BSMS-2026-1005)" />
+          <input id="lookup-phone" placeholder="Or Mobile Number (e.g. 9831044505)" />
+          <button type="submit" class="btn btn-primary">Find Bookings</button>
+          <button type="button" id="btn-show-all-bookings" class="btn btn-secondary">Show All</button>
+        </form>
+
+        <div class="policy-box">
+          <strong>Cancellation &amp; Refund Policy:</strong>
+          &gt;24h before departure: <strong>90% refund</strong> ·
+          4–24h before departure: <strong>75% refund</strong> ·
+          1–4h before departure: <strong>50% refund</strong> ·
+          &lt;1h or departed: <strong>Not allowed</strong>
+        </div>
+      </div>
+
+      <div class="two-col-layout">
+        <div id="bookings-list" class="bookings-stack no-print"></div>
+        <div id="ticket-detail-pane" class="ticket-pane"></div>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- TAB 3: LIVE BUS TRACKING (SRS 3.2.4)                               -->
+    <!-- ================================================================== -->
+    <section id="tab-tracking" class="tab-panel">
+      <div class="card no-print">
+        <div class="section-head">
+          <div>
+            <h2>Live Bus Tracking &amp; ETA</h2>
+            <p>Track real-time GPS location, speed, next stop, and estimated arrival times along the route.</p>
+          </div>
+        </div>
+
+        <form id="tracking-search-form" class="inline-form">
+          <input id="tracking-query" placeholder="Enter Bus No. (WB-02-EV-3089), Route Code (RT-SL-ESP), or PNR" />
+          <button type="submit" class="btn btn-primary">Track Bus</button>
+        </form>
+
+        <div id="trackable-bus-chips" class="preset-chips"></div>
+      </div>
+
+      <div id="tracking-view" class="tracking-grid"></div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- TAB 4: FEEDBACK & COMPLAINT MANAGEMENT (SRS 1.10)                  -->
+    <!-- ================================================================== -->
+    <section id="tab-feedback" class="tab-panel">
+      <div class="admin-split">
+        <div class="card">
+          <h3>Submit Feedback or Complaint</h3>
+          <p class="muted" style="margin-bottom:12px;">Rate your trip or report an issue using your Booking PNR.</p>
+          <form id="feedback-form" class="stack-form">
+            <div class="field">
+              <label>Booking ID / PNR</label>
+              <input id="fb-pnr" placeholder="e.g. BSMS-2026-1005" required />
+            </div>
+            <div class="form-row-2">
+              <div class="field">
+                <label>Category</label>
+                <select id="fb-category">
+                  <option value="FEEDBACK">Trip Feedback</option>
+                  <option value="COMPLAINT">Service Complaint</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Rating (1 to 5)</label>
+                <select id="fb-rating">
+                  <option value="5">5 — Excellent</option>
+                  <option value="4">4 — Good</option>
+                  <option value="3">3 — Average</option>
+                  <option value="2">2 — Poor</option>
+                  <option value="1">1 — Very Poor</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>Comments / Complaint Details</label>
+              <textarea id="fb-comments" rows="4" placeholder="Share bus cleanliness, punctuality, staff behavior, or complaint details..." required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Submit Feedback</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>Submitted Feedback &amp; Complaint Tracker</h3>
+          <div id="feedback-list" class="table-wrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- TAB 5: ADMIN PORTAL (SRS 3.2.5 & 3.2.6)                            -->
+    <!-- ================================================================== -->
+    <section id="tab-admin" class="tab-panel">
+      <div class="admin-subnav no-print">
+        <button class="subtab-btn active" data-subtab="schedules">Schedules &amp; Staff</button>
+        <button class="subtab-btn" data-subtab="fleet">Fleet (Buses)</button>
+        <button class="subtab-btn" data-subtab="routes">Routes &amp; Stops</button>
+        <button class="subtab-btn" data-subtab="reports">Reports &amp; Analytics</button>
+      </div>
+
+      <!-- Subtab: Schedules -->
+      <div id="admin-sub-schedules" class="admin-subpanel active">
+        <div class="admin-split">
+          <div class="card">
+            <h3>Add New Schedule &amp; Assign Staff</h3>
+            <form id="admin-schedule-form" class="stack-form">
+              <div class="field">
+                <label>Bus</label>
+                <select id="sched-bus-id" required></select>
+              </div>
+              <div class="field">
+                <label>Route</label>
+                <select id="sched-route-id" required></select>
+              </div>
+              <div class="form-row-2">
+                <div class="field">
+                  <label>Driver</label>
+                  <select id="sched-driver-id"></select>
+                </div>
+                <div class="field">
+                  <label>Conductor</label>
+                  <select id="sched-conductor-id"></select>
+                </div>
+              </div>
+              <div class="form-row-3">
+                <div class="field">
+                  <label>Travel Date</label>
+                  <input id="sched-date" type="date" required />
+                </div>
+                <div class="field">
+                  <label>Departure</label>
+                  <input id="sched-dep" type="time" value="15:00" required />
+                </div>
+                <div class="field">
+                  <label>Arrival</label>
+                  <input id="sched-arr" type="time" value="16:15" required />
+                </div>
+              </div>
+              <div class="field">
+                <label>Fare (INR)</label>
+                <input id="sched-fare" type="number" min="10" step="5" value="60" required />
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">Create Schedule</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>Active &amp; Upcoming Schedules</h3>
+            <div id="admin-schedules-table" class="table-wrap"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subtab: Fleet -->
+      <div id="admin-sub-fleet" class="admin-subpanel">
+        <div class="admin-split">
+          <div class="card">
+            <h3>Register New Bus</h3>
+            <form id="admin-bus-form" class="stack-form">
+              <div class="field">
+                <label>Bus Number</label>
+                <input id="bus-number" placeholder="e.g. WB-02-AC-8899" required />
+              </div>
+              <div class="field">
+                <label>Operator Name</label>
+                <input id="bus-operator" placeholder="e.g. WBTC Smart Express" required />
+              </div>
+              <div class="form-row-2">
+                <div class="field">
+                  <label>Bus Type</label>
+                  <select id="bus-type">
+                    <option>Electric AC Shuttle</option>
+                    <option>AC Seater</option>
+                    <option>Non-AC Seater</option>
+                    <option>Volvo Multi-Axle</option>
+                    <option>AC Sleeper</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Total Seats</label>
+                  <input id="bus-seats" type="number" min="12" max="60" value="32" required />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">Add Bus to Fleet</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>Registered Fleet</h3>
+            <div id="admin-buses-table" class="table-wrap"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subtab: Routes -->
+      <div id="admin-sub-routes" class="admin-subpanel">
+        <div class="admin-split">
+          <div class="card">
+            <h3>Create New Route</h3>
+            <form id="admin-route-form" class="stack-form">
+              <div class="field">
+                <label>Route Code</label>
+                <input id="route-code" placeholder="e.g. RT-SL-AP" required />
+              </div>
+              <div class="form-row-2">
+                <div class="field">
+                  <label>Source</label>
+                  <input id="route-source" placeholder="Salt Lake Sector V" required />
+                </div>
+                <div class="field">
+                  <label>Destination</label>
+                  <input id="route-dest" placeholder="Kolkata Airport" required />
+                </div>
+              </div>
+              <div class="field">
+                <label>Stops (comma-separated)</label>
+                <input id="route-stops" placeholder="Salt Lake Sector V, New Town, Chinar Park, Kolkata Airport" />
+              </div>
+              <div class="form-row-2">
+                <div class="field">
+                  <label>Distance (km)</label>
+                  <input id="route-distance" type="number" min="1" step="0.5" value="18" required />
+                </div>
+                <div class="field">
+                  <label>Base Fare (INR)</label>
+                  <input id="route-fare" type="number" min="10" step="5" value="65" required />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">Create Route</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>Configured Routes</h3>
+            <div id="admin-routes-table" class="table-wrap"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subtab: Reports (SRS 3.2.6) -->
+      <div id="admin-sub-reports" class="admin-subpanel">
+        <div class="card no-print">
+          <div class="section-head">
+            <div>
+              <h2>Operational Reports &amp; Analytics</h2>
+              <p>Generate bookings, revenue, occupancy, delay, and bus performance reports with CSV &amp; printable PDF export.</p>
+            </div>
+          </div>
+
+          <form id="report-filter-form" class="report-controls">
+            <div class="field">
+              <label>Report Type</label>
+              <select id="report-type">
+                <option value="bookings">Bookings Summary</option>
+                <option value="revenue">Revenue &amp; Refunds</option>
+                <option value="occupancy">Seat Occupancy</option>
+                <option value="delays">Delays &amp; On-Time Performance</option>
+                <option value="bus_performance">Bus Performance</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Start Date</label>
+              <input id="report-start" type="date" required />
+            </div>
+            <div class="field">
+              <label>End Date</label>
+              <input id="report-end" type="date" required />
+            </div>
+            <div class="report-btn-group">
+              <button type="submit" class="btn btn-primary">Generate Report</button>
+              <button type="button" id="btn-export-csv" class="btn btn-secondary">Download CSV</button>
+              <button type="button" id="btn-print-report" class="btn btn-secondary">Print / PDF</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="report-output"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================================================================== -->
+  <!-- SEAT SELECTION & BOOKING MODAL (SRS 3.2.2)                           -->
+  <!-- ================================================================== -->
+  <div id="booking-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog">
+      <div class="modal-header no-print">
+        <div>
+          <h3 id="modal-title">Select Seats &amp; Book Ticket</h3>
+          <p id="modal-subtitle" class="muted"></p>
+        </div>
+        <button type="button" id="btn-close-modal" class="btn-icon" aria-label="Close modal">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
